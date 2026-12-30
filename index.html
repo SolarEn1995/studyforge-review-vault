@@ -34,7 +34,11 @@ const material=await crypto.subtle.importKey('raw',secret,'PBKDF2',false,['deriv
 const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bytes(cfg.salt),iterations:cfg.iterations},material,{name:'AES-GCM',length:256},false,['decrypt']);
 const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(cfg.iv),additionalData:new TextEncoder().encode('LANTERN-REVIEW-V1'),tagLength:128},key,bytes($('payload').textContent));
 const unpacked=await new Response(new Blob([decoded]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-readerURL=URL.createObjectURL(new Blob([unpacked],{type:'text/html;charset=utf-8'}));new Uint8Array(decoded).fill(0);new Uint8Array(unpacked).fill(0);
+// Fragment-only links inside an isolated blob frame need an explicit scroll action.
+const navigationPatch = '<script>document.addEventListener("click",function(e){const a=e.target instanceof Element?e.target.closest("a[href]"):null;if(!a)return;const h=a.getAttribute("href");if(!h||h[0]!=="#"||h.length===1)return;let id;try{id=decodeURIComponent(h.slice(1))}catch{return}const target=document.getElementById(id);if(!target)return;e.preventDefault();target.scrollIntoView({block:"start",behavior:"smooth"});},true);<\/script>';
+const original=new TextDecoder().decode(unpacked);
+const displayed=original.replace(/<\/body>\s*<\/html>\s*$/i,navigationPatch+'</body></html>');
+readerURL=URL.createObjectURL(new Blob([displayed],{type:'text/html;charset=utf-8'}));new Uint8Array(decoded).fill(0);new Uint8Array(unpacked).fill(0);
 pw.value='';say('');gate.hidden=true;viewer.hidden=false;reader.src=readerURL;scrollTo(0,0);
 }catch(error){say('無法解鎖，請確認密碼大小寫，或重新下載完整網頁。',true);pw.select()}
 finally{submit.disabled=false;pw.disabled=false;if(!gate.hidden)pw.focus()}
